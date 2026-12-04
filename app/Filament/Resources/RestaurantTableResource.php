@@ -503,9 +503,11 @@ class RestaurantTableResource extends Resource
                                                     $tagline = ($branch && !empty($branch->tagline)) ? $branch->tagline : ($restaurant->tagline ?? '');
                                                     $taglineHtml = $tagline ? "<div style='font-size: {$taglineSize}; font-weight: {$fontWeight}; font-style: {$fontStyle}; color: {$taglineColor}; margin: 4px auto 2px auto; line-height: 1.3; letter-spacing: 0.5px; text-shadow: 0 1px 1px rgba(255,255,255,0.8);'>" . htmlspecialchars($tagline) . "</div>" : "";
                                                     $logoPath = ($branch && $branch->logo_path) ? $branch->logo_path : ($restaurant->logo_path ?? null);
-                                                    $logoUrl = $logoPath ? Storage::disk('public')->url($logoPath) : null;
+                                                    $logoUrl = ($logoPath && Storage::disk('public')->exists($logoPath))
+                                                        ? Storage::disk('public')->url($logoPath)
+                                                        : asset('images/ann-sathi.png');
 
-                                                    $logoHtml = $logoUrl ? "<img src='{$logoUrl}' style='max-width: 50px; max-height: 50px; object-fit: contain; margin-bottom: 5px;' />" : "";
+                                                    $logoHtml = "<img src='{$logoUrl}' style='max-width: 50px; max-height: 50px; object-fit: contain; display: block; margin: 0 auto 5px auto;' />";
 
                                                     return new HtmlString("
                                                         <div style='width: 100%; max-width: 300px; height: 460px; border: 1px dashed #999; padding: 8px; margin: 0 auto; box-sizing: border-box;'>
@@ -627,15 +629,27 @@ class RestaurantTableResource extends Resource
                         $tagline = ($branch && !empty($branch->tagline)) ? $branch->tagline : ($restaurant->tagline ?? '');
                         $taglineHtml = $tagline ? '<div class="tagline">' . htmlspecialchars($tagline) . '</div>' : '';
                         $logoPath = ($branch && $branch->logo_path) ? $branch->logo_path : ($restaurant->logo_path ?? null);
-                        $logoBase64 = '';
+                        $logoFullPath = null;
 
                         if ($logoPath) {
-                            $logoFullPath = Storage::disk('public')->path($logoPath);
-                            if (file_exists($logoFullPath)) {
-                                $mime = mime_content_type($logoFullPath);
-                                $logoData = file_get_contents($logoFullPath);
-                                $logoBase64 = 'data:' . $mime . ';base64,' . base64_encode($logoData);
+                            $candidateLogoPath = Storage::disk('public')->path($logoPath);
+                            if (file_exists($candidateLogoPath)) {
+                                $logoFullPath = $candidateLogoPath;
                             }
+                        }
+
+                        if (!$logoFullPath) {
+                            $defaultLogoPath = public_path('images/ann-sathi.png');
+                            if (file_exists($defaultLogoPath)) {
+                                $logoFullPath = $defaultLogoPath;
+                            }
+                        }
+
+                        $logoBase64 = '';
+                        if ($logoFullPath) {
+                            $mime = mime_content_type($logoFullPath);
+                            $logoData = file_get_contents($logoFullPath);
+                            $logoBase64 = 'data:' . $mime . ';base64,' . base64_encode($logoData);
                         }
 
                         $logoHtml = $logoBase64 ? '<img src="' . $logoBase64 . '" style="max-width: 50px; max-height: 50px; object-fit: contain; margin-bottom: 5px;" />' : '';
