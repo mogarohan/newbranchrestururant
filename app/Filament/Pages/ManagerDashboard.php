@@ -967,8 +967,8 @@ class ManagerDashboard extends Page
                                             ->default('image')->inline()->live(),
                                         \Filament\Forms\Components\FileUpload::make('bg_image')
                                             ->label('Upload Background')
-                                            ->helperText('Leave empty to use default app background')
-                                            ->image()->directory('qr_backgrounds')->live()
+                                            ->helperText('Leave empty to use default app background (Max size: 5 MB)')
+                                            ->image()->maxSize(5120)->directory('qr_backgrounds')->live()
                                             ->visible(fn(\Filament\Forms\Get $get) => $get('bg_type') === 'image'),
                                         \Filament\Forms\Components\ColorPicker::make('bg_color')
                                             ->label('Solid Color')

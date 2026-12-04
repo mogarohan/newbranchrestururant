@@ -10,9 +10,9 @@
         "barryvdh/laravel-dompdf": "^3.1",
         "filament/filament": "^3.3",
         "laravel/framework": "^12.0",
-        "laravel/sanctum": "^4.0",
+        "laravel/sanctum": "^4.3",
         "laravel/tinker": "^2.10.1",
-        "maatwebsite/excel": "*",
+        "maatwebsite/excel": "^3.1",
         "pusher/pusher-php-server": "^7.2",
         "razorpay/razorpay": "*",
         "simplesoftwareio/simple-qrcode": "^4.2"

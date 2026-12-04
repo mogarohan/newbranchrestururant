@@ -388,8 +388,9 @@ class RestaurantTableResource extends Resource
 
                                                     \Filament\Forms\Components\FileUpload::make('bg_image')
                                                         ->label('Upload Background')
-                                                        ->helperText('Leave empty to use the default app background')
+                                                        ->helperText('Leave empty to use the default app background (Max size: 5 MB)')
                                                         ->image()
+                                                        ->maxSize(5120)
                                                         ->directory('qr_backgrounds')
                                                         ->live()
                                                         ->visible(fn(\Filament\Forms\Get $get) => $get('bg_type') === 'image'),
@@ -578,6 +579,7 @@ class RestaurantTableResource extends Resource
                         };
 
                         $cardBackgroundStyle = '';
+                        $cardBgImgHtml = '';
                         if ($bgType === 'image') {
                             if (!empty($bgImage)) {
                                 $path = is_array($bgImage) ? reset($bgImage) : $bgImage;
@@ -587,30 +589,27 @@ class RestaurantTableResource extends Resource
                             }
 
                             if (file_exists($bgImagePath)) {
-                                if (extension_loaded('gd') && mime_content_type($bgImagePath) === 'image/png') {
-                                    $img = @imagecreatefrompng($bgImagePath);
-                                    if ($img) {
-                                        $width = imagesx($img);
-                                        $height = imagesy($img);
-                                        $newWidth = 400;
-                                        $newHeight = 500;
-                                        $resizedImg = imagecreatetruecolor($newWidth, $newHeight);
-                                        $white = imagecolorallocate($resizedImg, 255, 255, 255);
-                                        imagefill($resizedImg, 0, 0, $white);
-                                        imagecopyresampled($resizedImg, $img, 0, 0, 0, 0, $newWidth, $newHeight, $width, $height);
-                                        ob_start();
-                                        imagejpeg($resizedImg, null, 40);
-                                        $compressedData = ob_get_clean();
-                                        imagedestroy($img);
-                                        imagedestroy($resizedImg);
-                                        $bgBase64 = 'data:image/jpeg;base64,' . base64_encode($compressedData);
+                                $bgData = file_get_contents($bgImagePath);
+                                $mime = mime_content_type($bgImagePath);
+                                $bgBase64 = 'data:' . $mime . ';base64,' . base64_encode($bgData);
+
+                                // Render via <img> instead of CSS background-image so DomPDF embeds full native resolution (background-image downsamples to 96 DPI)
+                                $bgImgStyle = 'position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 0;';
+                                $imgSize = @getimagesize($bgImagePath);
+                                if ($imgSize && !empty($imgSize[0]) && !empty($imgSize[1])) {
+                                    $cardRatio = 86.5 / 122.0;
+                                    $imgRatio = $imgSize[0] / $imgSize[1];
+                                    if ($imgRatio > $cardRatio) {
+                                        $pctW = round(($imgRatio / $cardRatio) * 100, 2);
+                                        $leftPct = round(-(($pctW - 100) / 2), 2);
+                                        $bgImgStyle = "position: absolute; top: 0; left: {$leftPct}%; width: {$pctW}%; height: 100%; z-index: 0;";
+                                    } else {
+                                        $pctH = round(($cardRatio / $imgRatio) * 100, 2);
+                                        $topPct = round(-(($pctH - 100) / 2), 2);
+                                        $bgImgStyle = "position: absolute; left: 0; top: {$topPct}%; width: 100%; height: {$pctH}%; z-index: 0;";
                                     }
-                                } else {
-                                    $bgData = file_get_contents($bgImagePath);
-                                    $mime = mime_content_type($bgImagePath);
-                                    $bgBase64 = 'data:' . $mime . ';base64,' . base64_encode($bgData);
                                 }
-                                $cardBackgroundStyle = 'background-image: url("' . $bgBase64 . '"); background-size: cover; background-position: center; background-repeat: no-repeat;';
+                                $cardBgImgHtml = '<img src="' . $bgBase64 . '" style="' . $bgImgStyle . '" />';
                             }
                         } else {
                             $cardBackgroundStyle = 'background-color: ' . $bgColor . ';';
@@ -649,7 +648,7 @@ class RestaurantTableResource extends Resource
                             .page-table:last-child { page-break-after: auto; }
                             .quadrant { width: 50%; height: 130mm; padding: 4mm; vertical-align: top; border: 1px dashed #999; box-sizing: border-box; }
                             .card { border-radius: 12px; width: 100%; height: 122mm; box-sizing: border-box; text-align: center; ' . $cardBackgroundStyle . ' overflow: hidden; position: relative; }
-                            .content-wrapper { background-color: transparent; width: 100%; height: 100%; padding-top: 8px; box-sizing: border-box; }
+                            .content-wrapper { position: relative; z-index: 2; background-color: transparent; width: 100%; height: 100%; padding-top: 8px; box-sizing: border-box; }
                             .title { font-family: "Times", serif; font-size: 20px; font-weight: bold; color: ' . $nameColor . '; margin: 0; text-transform: uppercase; letter-spacing: 1px; }
                             .tagline { font-size: ' . $taglineSize . '; font-weight: ' . $fontWeight . '; font-style: ' . $fontStyle . '; color: ' . $taglineColor . '; margin: 4px 10px 2px 10px; line-height: 1.3; letter-spacing: 0.5px; }
                             .orange-line { border-top: 3px solid ' . $accentColor . '; width: 40px; margin: 6px auto; } 
@@ -686,7 +685,7 @@ class RestaurantTableResource extends Resource
                                     $cleanNum = str_replace(['Table-', 'Table - ', 'Table ', 'T-', 't-'], '', $table->table_number);
                                     $finalNum = is_numeric(trim($cleanNum)) ? sprintf('%02d', trim($cleanNum)) : trim($cleanNum);
 
-                                    $html .= '<td class="quadrant"><div class="card"><div class="content-wrapper">
+                                    $html .= '<td class="quadrant"><div class="card">' . $cardBgImgHtml . '<div class="content-wrapper">
                                         ' . $logoHtml . '
                                         <div class="title">' . $restaurantName . '</div>
                                         ' . $taglineHtml . '
